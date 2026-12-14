@@ -23,6 +23,8 @@ a = Analysis(
         ('models/efficientdet_lite0.tflite', 'models'),
         # Bundle the sound file
         ('assets/noise.wav', 'assets'),
+        # Bundle the dashboard page
+        ('assets/dashboard.html', 'assets'),
     ] + mediapipe_datas,
     hiddenimports=[
         'mediapipe',
@@ -32,6 +34,9 @@ a = Analysis(
         'miniaudio',
         'numpy',
         'screeninfo',
+        # Dashboard window (WebView2)
+        'webview',
+        'webview.platforms.edgechromium',
         # WinRT for media control
         'winrt',
         'winrt.windows.media.control',

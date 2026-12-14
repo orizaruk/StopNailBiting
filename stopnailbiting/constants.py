@@ -12,6 +12,7 @@ Z_DEPTH_THRESHOLD = 0.1  # Max z-difference between finger and lips for valid de
 FRAMES_REQUIRED = 3  # Consecutive frames needed before triggering alert
 TARGET_FPS = 15  # Target frame rate to reduce CPU usage
 COOLDOWN_PERIOD = 1.5  # Time in seconds to keep alert visible after biting stops
+PRESENCE_CHECK_INTERVAL = 2.0  # Seconds between face checks while no hand is visible
 
 # Model file paths (resolved for dev or PyInstaller bundle)
 HAND_MODEL_PATH = resource_path(os.path.join("models", "hand_landmarker.task"))

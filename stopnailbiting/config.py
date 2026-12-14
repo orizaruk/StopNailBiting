@@ -15,6 +15,8 @@ class ConfigManager:
         "volume": 0.75,
         "drinking_detection_enabled": True,
         "pause_media_on_alert": True,
+        "tracking_enabled": True,
+        "praise_enabled": True,
         "camera_name": None,
     }
 

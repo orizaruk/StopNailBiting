@@ -11,13 +11,14 @@ The app runs silently in the system tray and supports:
 - Drinking detection to reduce false positives (cups, bottles, glasses)
 - Persistent settings saved to user config directory
 - Windows startup integration
+- A dashboard with statistics, streaks, and trends (`--dashboard`)
 
 This file is a thin entry-point shim. The implementation lives in the
 `stopnailbiting` package; see `stopnailbiting/app.py` for the wiring and
 `stopnailbiting/detection.py` for the detection loop.
 """
 
-from stopnailbiting.app import main
+from stopnailbiting.launcher import main
 
 if __name__ == "__main__":
     main()

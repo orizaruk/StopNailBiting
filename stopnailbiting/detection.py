@@ -14,6 +14,7 @@ from .constants import (
     FRAMES_REQUIRED,
     HAND_INDICES,
     LIP_INDICES,
+    PRESENCE_CHECK_INTERVAL,
     SENSITIVITY,
     TARGET_FPS,
     Z_DEPTH_THRESHOLD,
@@ -41,6 +42,7 @@ class DetectionEngine:
         media_controller,
         camera_manager,
         app_controller,
+        stats_tracker,
     ):
         self.config = config
         self.sound_manager = sound_manager
@@ -48,10 +50,12 @@ class DetectionEngine:
         self.media_controller = media_controller
         self.camera_manager = camera_manager
         self.app_controller = app_controller
+        self.stats_tracker = stats_tracker
 
         self.cap = None
         self.alert_active = False
         self.last_biting_time = 0  # When biting was last detected
+        self.last_presence_check = 0.0  # When the face was last looked for
         self.consecutive_detections = 0  # Consecutive frames with detection
 
         # Drinking detection state
@@ -65,6 +69,7 @@ class DetectionEngine:
             self.sound_manager.stop_sound()
             self.red_flash.hide()
             self.media_controller.resume_all()
+            self.stats_tracker.biting_ended(self.last_biting_time)
             self.alert_active = False
 
         self.consecutive_detections = 0
@@ -116,11 +121,15 @@ class DetectionEngine:
         cleanup on normal exit or exception.
         """
         print("\nCleaning up...")
+        if self.alert_active:
+            self.stats_tracker.biting_ended(self.last_biting_time)
+        self.stats_tracker.close()
         if self.cap is not None:
             self.cap.release()
         self.media_controller.resume_all(wait=True)
         self.sound_manager.cleanup()
         self.red_flash.cleanup()
+        self.app_controller.close_dashboard()
         if self.app_controller.icon:
             self.app_controller.icon.stop()
         print("Shutdown complete.")
@@ -261,6 +270,9 @@ class DetectionEngine:
                 face_result = face_landmarker.detect_for_video(mp_image, timestamp_ms)
 
                 if face_result.face_landmarks:
+                    self.last_presence_check = time.time()
+                    self.stats_tracker.face_seen(self.last_presence_check)
+
                     # Extract lip landmarks
                     face_landmarks_array = face_result.face_landmarks[0]
                     lip_points_coords_list = []
@@ -338,6 +350,16 @@ class DetectionEngine:
                             if biting_detected:
                                 break
 
+            elif (
+                self.stats_tracker.enabled
+                and time.time() - self.last_presence_check >= PRESENCE_CHECK_INTERVAL
+            ):
+                # No hand in view: only check now and then whether the user is there
+                self.last_presence_check = time.time()
+                face_result = face_landmarker.detect_for_video(mp_image, timestamp_ms)
+                if face_result.face_landmarks:
+                    self.stats_tracker.face_seen(self.last_presence_check)
+
             current_time = time.time()
 
             # Temporal smoothing: require multiple consecutive positive frames
@@ -361,6 +383,7 @@ class DetectionEngine:
                         self.sound_manager.start_sound()
                     if self.config.get("flash_enabled"):
                         self.red_flash.flash()
+                    self.stats_tracker.biting_started(current_time)
                     self.alert_active = True
             else:
                 # Not enough consecutive detections - check if cooldown has expired
@@ -370,6 +393,7 @@ class DetectionEngine:
                     self.red_flash.hide()
                     if self.config.get("pause_media_on_alert"):
                         self.media_controller.resume_all()
+                    self.stats_tracker.biting_ended(self.last_biting_time)
                     self.alert_active = False
 
             # Limit frame rate to reduce CPU usage

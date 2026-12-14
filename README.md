@@ -52,6 +52,8 @@ By default, the alert is a flashing red screen and a BEEP noise, but you can con
 | **Persistent Settings** | Preferences saved between sessions |
 | **Volume Control** | Adjustable alert volume |
 | **Auto-Start** | Optional launch on Windows startup |
+| **Dashboard** | Bite-free streaks, trends, and recent alerts in a separate window |
+| **Praise** | A Windows notification when you reach a streak goal, beat your record, or finish a day without biting |
 | **Low Resource Usage** | Optimized to ~15 FPS with smart detection skipping |
 
 ---
@@ -118,6 +120,10 @@ Right-click the tray icon to access settings:
 
 | Option | Description |
 |--------|-------------|
+| **Dashboard** | Open the statistics window (also: double-click the tray icon) |
+| **Statistics** | |
+| ├─ Track Statistics | Turn tracking, praise, and the dashboard off completely. Data recorded so far is kept |
+| └─ Praise Notifications | Toggle notifications for streak goals, records, and bite-free days |
 | **Choose Camera** | Pick active webcam from detected devices, or use Auto/Default |
 | └─ Refresh Cameras | Re-scan connected camera devices without restarting |
 | **Alert Settings** | |
@@ -130,6 +136,20 @@ Right-click the tray icon to access settings:
 | **Pause for...** | Pause detection for 30min, 1hr, or 2hrs |
 | **Pause / Resume** | Toggle detection on/off |
 | **Quit** | Exit the application |
+
+### Dashboard
+
+<p align="center">
+  <img src="media/dashboard.png" alt="Dashboard with sample data" width="720">
+</p>
+
+- **Streak** — Time since you last bit your nails. The fingerprint fills up as you reach 30 minutes, 1, 2, 4, and 8 hours.
+- **Trends** — Compares today with your last tracked day, this week with the week before, and points out the hardest time of day.
+- **Recent alerts** — Mark an alert as a false alarm and it no longer counts.
+
+Only time in front of the camera counts, and days are compared by alerts per hour, so a short day does not look like progress. A day needs at least one hour to be compared. Alerts less than a minute apart count as one.
+
+The app is in English, or in German if Windows is set to German. The dashboard needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which is included in Windows 11 and in most Windows 10 installations.
 
 ### Tray Icon States
 
@@ -149,6 +169,8 @@ Settings are saved to `%APPDATA%\StopNailBiting\config.json`:
   "flash_enabled": true,
   "sound_enabled": true,
   "pause_media_on_alert": true,
+  "tracking_enabled": true,
+  "praise_enabled": true,
   "drinking_detection_enabled": true,
   "start_with_windows": false,
   "volume": 0.75,
@@ -179,6 +201,7 @@ If no file is found on Windows, the app falls back to a built-in beep alert.
 - [pystray](https://github.com/moses-palmer/pystray) — System tray integration
 - [Pillow](https://python-pillow.org/) — Tray icon rendering
 - [screeninfo](https://pypi.org/project/screeninfo/) — Multi-monitor detection for flash alerts
+- [pywebview](https://pywebview.flowrl.com/) — Dashboard window
 - [WinRT](https://pypi.org/project/winrt-Windows.Media.Control/) — Media playback control
 - [pycaw](https://github.com/AndreMiras/pycaw) + [comtypes](https://pypi.org/project/comtypes/) — Browser/CoreAudio mute fallback
 
@@ -208,6 +231,7 @@ COOLDOWN_PERIOD = 1.5     # Seconds alert persists after detection stops
 
 - **All processing is local** — No data leaves your computer
 - **No recording** — Frames are processed in memory and immediately discarded
+- **Statistics stay local** — Only timestamps of watched time and alerts are saved, in `%APPDATA%\StopNailBiting\stats.db`. Delete the file to start over, or turn off **Statistics → Track Statistics** to record nothing
 - **No network access** — Works entirely offline
 
 ---

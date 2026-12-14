@@ -4,10 +4,17 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime, timedelta
 
 import pystray
 from PIL import Image, ImageDraw
+
+from .dashboard import WINDOW_TITLE
+from .launcher import DASHBOARD_FLAG
+from .platform_windows import close_window, double_click_seconds, focus_window
+from .resources import resource_path
+from .texts import load_texts, praise_message
 
 
 class AppController:
@@ -16,6 +23,7 @@ class AppController:
     def __init__(self, config, sound_manager, camera_manager):
         """Initialize app controller with config and integration managers."""
         self.config = config
+        self.texts = load_texts()
         self.sound_manager = sound_manager
         self.camera_manager = camera_manager
         self.running = True
@@ -31,6 +39,8 @@ class AppController:
         self._pending_camera_switch = None
         self._has_pending_camera_switch = False
         self._camera_switch_lock = threading.Lock()
+        self._dashboard_process = None
+        self._last_tray_click = 0.0
 
     def _create_icon_image(self, active=True):
         """Create a 64x64 tray icon image."""
@@ -54,10 +64,10 @@ class AppController:
 
     def _current_status_text(self):
         if self.paused:
-            return "Paused"
+            return self.texts["status_paused"]
         if self.camera_unavailable:
-            return "No camera"
-        return "Monitoring"
+            return self.texts["status_no_camera"]
+        return self.texts["status_monitoring"]
 
     def _update_icon_and_title(self):
         if not self.icon:
@@ -161,7 +171,7 @@ class AppController:
     def get_pause_text(self, item):
         """Dynamic menu item text for pause/resume."""
         if not self.paused:
-            return "Pause"
+            return self.texts["menu_pause"]
 
         if self.pause_until is not None:
             remaining = self.pause_until - datetime.now()
@@ -169,11 +179,10 @@ class AppController:
                 total_minutes = int(remaining.total_seconds() / 60)
                 hours = total_minutes // 60
                 minutes = total_minutes % 60
-                if hours > 0:
-                    return f"Resume ({hours}h {minutes}m remaining)"
-                return f"Resume ({minutes}m remaining)"
+                duration = f"{hours}h {minutes}m" if hours > 0 else f"{minutes}m"
+                return self.texts["menu_resume_remaining"].format(duration=duration)
 
-        return "Resume"
+        return self.texts["menu_resume"]
 
     def is_flash_enabled(self, item):
         return self.config.get("flash_enabled")
@@ -208,6 +217,68 @@ class AppController:
         new_value = not self.config.get("pause_media_on_alert")
         self.config.set("pause_media_on_alert", new_value)
         print(f"[Tray] Pause media on alert {'enabled' if new_value else 'disabled'}")
+
+    def is_tracking_enabled(self, item):
+        return self.config.get("tracking_enabled")
+
+    def toggle_tracking(self, icon, item):
+        """Turn statistics, praise, and the dashboard on or off altogether."""
+        new_value = not self.config.get("tracking_enabled")
+        self.config.set("tracking_enabled", new_value)
+        if not new_value:
+            self.close_dashboard()
+        print(f"[Tray] Statistics {'enabled' if new_value else 'disabled'}")
+
+    def is_praise_enabled(self, item):
+        return self.config.get("praise_enabled")
+
+    def toggle_praise(self, icon, item):
+        new_value = not self.config.get("praise_enabled")
+        self.config.set("praise_enabled", new_value)
+        print(f"[Tray] Praise notifications {'enabled' if new_value else 'disabled'}")
+
+    def show_praise(self, praise):
+        """Show newly earned praise as a Windows notification."""
+        if not self.icon or not self.config.get("praise_enabled"):
+            return
+        try:
+            self.icon.notify(praise_message(self.texts, praise), "Stop Nail Biting")
+        except Exception as e:
+            print(f"[Tray] Failed to show praise: {e}")
+
+    def handle_tray_click(self, icon, item):
+        """Open the dashboard on double-click; pystray only reports single clicks."""
+        now = time.monotonic()
+        if now - self._last_tray_click <= double_click_seconds():
+            self._last_tray_click = 0.0
+            self.open_dashboard()
+        else:
+            self._last_tray_click = now
+
+    def open_dashboard(self, icon=None, item=None):
+        """Open the dashboard window, or bring it to the front if it is open."""
+        if not self.config.get("tracking_enabled"):
+            return
+        if self._dashboard_process and self._dashboard_process.poll() is None:
+            focus_window(WINDOW_TITLE)
+            return
+
+        command = [sys.executable]
+        if not getattr(sys, "frozen", False):
+            command.append(resource_path("main.py"))
+        try:
+            self._dashboard_process = subprocess.Popen([*command, DASHBOARD_FLAG])
+        except Exception as e:
+            print(f"[Tray] Failed to open dashboard: {e}")
+
+    def close_dashboard(self):
+        """Close the dashboard window when the app exits."""
+        if self._dashboard_process and self._dashboard_process.poll() is None:
+            close_window(WINDOW_TITLE)
+            try:
+                self._dashboard_process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self._dashboard_process.kill()
 
     def is_start_with_windows(self, item):
         return self.config.get("start_with_windows")
@@ -310,10 +381,10 @@ $Shortcut.Save()
 
     def _build_camera_menu(self):
         items = [
-            pystray.MenuItem("Refresh Cameras", self.refresh_camera_choices),
+            pystray.MenuItem(self.texts["menu_camera_refresh"], self.refresh_camera_choices),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
-                "Auto / Default",
+                self.texts["menu_camera_auto"],
                 lambda icon, item: self.request_camera_switch(None),
                 checked=lambda item: self.active_camera_selection is None,
             ),
@@ -325,7 +396,7 @@ $Shortcut.Save()
         else:
             items.append(
                 pystray.MenuItem(
-                    "No cameras found",
+                    self.texts["menu_camera_none"],
                     lambda icon, item: None,
                     enabled=False,
                 )
@@ -342,58 +413,83 @@ $Shortcut.Save()
 
         pause_interval_menu = pystray.Menu(
             pystray.MenuItem(
-                "30 minutes",
+                self.texts["menu_30_minutes"],
                 lambda icon, item: self.pause_for_interval(30),
             ),
             pystray.MenuItem(
-                "1 hour",
+                self.texts["menu_1_hour"],
                 lambda icon, item: self.pause_for_interval(60),
             ),
             pystray.MenuItem(
-                "2 hours",
+                self.texts["menu_2_hours"],
                 lambda icon, item: self.pause_for_interval(120),
             ),
         )
 
         alert_settings_menu = pystray.Menu(
             pystray.MenuItem(
-                "Enable Flash",
+                self.texts["menu_flash"],
                 self.toggle_flash,
                 checked=self.is_flash_enabled,
             ),
             pystray.MenuItem(
-                "Enable Sound",
+                self.texts["menu_sound"],
                 self.toggle_sound,
                 checked=self.is_sound_enabled,
             ),
             pystray.MenuItem(
-                "Pause Media on Alert",
+                self.texts["menu_pause_media"],
                 self.toggle_pause_media,
                 checked=self.is_pause_media_enabled,
             ),
             pystray.MenuItem(
-                "Drinking Detection",
+                self.texts["menu_drinking"],
                 self.toggle_drinking_detection,
                 checked=self.is_drinking_detection_enabled,
             ),
         )
 
-        return pystray.Menu(
-            pystray.MenuItem("Choose Camera", self._build_camera_menu()),
-            pystray.MenuItem("Alert Settings", alert_settings_menu),
-            pystray.MenuItem("Volume", volume_menu),
+        statistics_menu = pystray.Menu(
             pystray.MenuItem(
-                "Start with Windows",
+                self.texts["menu_tracking"],
+                self.toggle_tracking,
+                checked=self.is_tracking_enabled,
+            ),
+            pystray.MenuItem(
+                self.texts["menu_praise"],
+                self.toggle_praise,
+                checked=self.is_praise_enabled,
+                enabled=self.is_tracking_enabled,
+            ),
+        )
+
+        return pystray.Menu(
+            # Hidden: receives clicks on the tray icon itself
+            pystray.MenuItem(
+                "Tray click", self.handle_tray_click, default=True, visible=False
+            ),
+            pystray.MenuItem(
+                self.texts["menu_dashboard"],
+                self.open_dashboard,
+                enabled=self.is_tracking_enabled,
+            ),
+            pystray.MenuItem(self.texts["menu_statistics"], statistics_menu),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem(self.texts["menu_camera"], self._build_camera_menu()),
+            pystray.MenuItem(self.texts["menu_alerts"], alert_settings_menu),
+            pystray.MenuItem(self.texts["menu_volume"], volume_menu),
+            pystray.MenuItem(
+                self.texts["menu_autostart"],
                 self.toggle_start_with_windows,
                 checked=self.is_start_with_windows,
             ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Pause for...", pause_interval_menu),
+            pystray.MenuItem(self.texts["menu_pause_for"], pause_interval_menu),
             pystray.MenuItem(
                 self.get_pause_text,
                 self.toggle_pause,
             ),
-            pystray.MenuItem("Quit", self.quit_app),
+            pystray.MenuItem(self.texts["menu_quit"], self.quit_app),
         )
 
     def setup_tray(self):
@@ -401,7 +497,7 @@ $Shortcut.Save()
         self.icon = pystray.Icon(
             "StopNailBiting",
             self.icon_active,
-            "Stop Nail Biting - Monitoring",
+            f"Stop Nail Biting - {self.texts['status_monitoring']}",
             self._build_main_menu(),
         )
         self._update_icon_and_title()

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stop Nail Biting Dashboard</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #e9eff1;
+    --surface: #ffffff;
+    --ink: #15303a;
+    --ink-soft: #4d6670;
+    --line: #cfdade;
+    --ridge: #c6d3d8;
+    --free: #00809a;
+    --free-wash: #d3e9ea;
+    --bite: #b86e14;
+    --display: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #132026;
+      --surface: #1b2a31;
+      --ink: #e6eff1;
+      --ink-soft: #a0b5bc;
+      --line: #32464f;
+      --ridge: #344a53;
+      --free: #2fa3ad;
+      --free-wash: #1b4248;
+      --bite: #c77f2a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 36px clamp(20px, 5vw, 56px) 48px;
+    background: var(--ground);
+    color: var(--ink);
+    font: 15px/1.5 var(--body);
+  }
+  main { max-width: 960px; margin: 0 auto; }
+  h1, h2, p, ul, ol { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  h2 { font: 600 17px/1.3 var(--display); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--free); outline-offset: 2px; }
+
+  .streak { display: flex; align-items: center; gap: clamp(24px, 6vw, 64px); }
+  .print { flex: 0 0 auto; width: 216px; height: 270px; }
+  .print path { fill: none; stroke-width: 6.4; stroke-linecap: butt; }
+  .print .track { stroke: var(--ridge); }
+  .print .done { stroke: var(--free); transition: stroke-dashoffset 900ms ease-out; }
+  .duration { font: 600 clamp(44px, 8.4vw, 80px)/1 var(--display); letter-spacing: -0.015em; }
+  .caption { margin-top: 6px; font: 400 20px/1.3 var(--display); }
+  .message { margin-top: 18px; font-size: 17px; max-width: 44ch; }
+  .goals { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 18px; color: var(--ink-soft); }
+  .goals .reached { color: var(--free); font-weight: 600; }
+  .goals .reached::before { content: "✓ "; }
+  .note { margin-top: 12px; color: var(--ink-soft); font-size: 13px; }
+
+  .trend { margin-top: 36px; padding: 20px 24px; border-radius: 6px; background: var(--surface); }
+  .trend.good { background: var(--free-wash); }
+  .comparison { font: 600 clamp(20px, 3vw, 26px)/1.25 var(--display); text-wrap: balance; }
+  .trend:not(.good) .comparison { font-weight: 400; font-size: 19px; }
+  .patterns li { display: flex; gap: 10px; margin-top: 8px; }
+  .patterns li::before { content: "○"; color: var(--ink-soft); }
+  .patterns li.good::before { content: "✓"; color: var(--free); font-weight: 700; }
+
+  .history { margin-top: 40px; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .range { display: flex; gap: 4px; }
+  .range button { border: 0; border-radius: 4px; padding: 4px 10px; background: none; color: var(--ink-soft); }
+  .range button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; }
+  .chart { position: relative; display: flex; gap: 2px; margin-top: 20px; }
+  .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 4px; }
+  .plot { width: 100%; height: 170px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--ink-soft); }
+  .day:hover .plot { background: linear-gradient(transparent, var(--surface)); }
+  .bar { width: min(44px, 78%); border-radius: 4px 4px 0 0; background: var(--bite); }
+  .bar.short { background: repeating-linear-gradient(45deg, var(--bite) 0 2px, transparent 2px 6px); }
+  .zero { color: var(--free); font-weight: 700; line-height: 1.4; }
+  .value { font: 600 14px/1.5 var(--display); }
+  .label { margin-top: 6px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+  .day.today .label { color: var(--ink); font-weight: 600; }
+  .tip { position: absolute; bottom: calc(100% - 4px); transform: translateX(-50%); padding: 6px 10px; border-radius: 4px; background: var(--ink); color: var(--ground); font-size: 13px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+
+  .recent { margin-top: 40px; }
+  .recent ol { margin-top: 8px; }
+  .recent li { display: grid; grid-template-columns: 13ch 9ch 1fr; align-items: center; gap: 12px; min-height: 42px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .recent .length { color: var(--ink-soft); }
+  .recent .action { display: flex; justify-content: flex-end; align-items: center; gap: 12px; color: var(--ink-soft); }
+  .recent button { color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 3px 12px; background: var(--surface); }
+  .recent button:hover { border-color: var(--ink-soft); }
+  .recent .off .when, .recent .off .length { text-decoration: line-through; color: var(--ink-soft); }
+  .empty { margin-top: 12px; color: var(--ink-soft); }
+
+  @media (max-width: 640px) {
+    .streak { flex-direction: column; align-items: flex-start; }
+    .print { width: 160px; height: 200px; }
+    .recent li { grid-template-columns: 12ch 7ch 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .print .done { transition: none; } }
+</style>
+</head>
+<body>
+<main hidden>
+  <section class="streak">
+    <svg class="print" viewBox="0 0 216 270" aria-hidden="true">
+      <defs>
+        <clipPath id="finger"><path d="M108 4C172 4 212 56 212 128C212 206 168 266 108 266C48 266 4 206 4 128C4 56 44 4 108 4Z"/></clipPath>
+        <mask id="breaks">
+          <rect width="216" height="270" fill="#fff"/>
+          <g stroke="#000" stroke-width="3.5">
+            <path d="M30 92l14 9M62 34l8 13M150 44l-9 12M196 118l-15 3M88 88l7 10M139 103l-11 7M20 168l15-2M58 150l13 1M176 190l-14-4M152 168l-12-1M78 206l11-5M128 216l-11-5M44 222l12-7M102 58l1 12"/>
+          </g>
+        </mask>
+      </defs>
+      <g clip-path="url(#finger)"><g id="ridges" mask="url(#breaks)"></g></g>
+    </svg>
+    <div>
+      <h1><span class="duration" id="duration"></span><br><span class="caption" id="caption"></span></h1>
+      <p class="message" id="message"></p>
+      <ul class="goals" id="goals"></ul>
+      <p class="note"><span id="record"></span>. <span id="note"></span></p>
+    </div>
+  </section>
+
+  <section class="trend" id="trend">
+    <p class="comparison" id="comparison"></p>
+    <ul class="patterns" id="patterns"></ul>
+  </section>
+
+  <section class="history">
+    <div class="head">
+      <h2 id="chart-title"></h2>
+      <div class="range" id="range"></div>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="recent">
+    <h2 id="recent-title"></h2>
+    <ol id="recent"></ol>
+    <p class="empty" id="recent-empty"></p>
+  </section>
+</main>
+
+<script>
+  const REFRESH_MS = 10000;
+  const RIDGES_PER_GOAL = 2;
+  const byId = (id) => document.getElementById(id);
+  let snapshot = null;
+  let range = 7;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // Ridges are nested arches. The first goal is the core of the print, each
+  // further goal adds the ridges around it.
+  function drawRidges(goals) {
+    const group = byId("ridges");
+    const count = goals.length * RIDGES_PER_GOAL;
+    if (!group.childElementCount) {
+      for (let i = 0; i < count; i++) {
+        const r = 6 + i * 10.4;
+        const top = 132 - r * 0.12;
+        const path = `M${108 - r} ${270 - i}L${108 - r * 0.98} ${top}A${r} ${r * 1.16} 0 0 1 ${108 + r * 0.98} ${top}L${108 + r} ${270 - i}`;
+        for (const kind of ["track", "done"]) {
+          const ridge = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          ridge.setAttribute("class", kind);
+          ridge.setAttribute("d", path);
+          ridge.setAttribute("pathLength", "1");
+          if (kind === "done") {
+            ridge.style.strokeDasharray = "1 1";
+            ridge.style.strokeDashoffset = "1";
+          }
+          group.append(ridge);
+        }
+      }
+      group.getBoundingClientRect(); // Apply the empty state so the fill animates
+    }
+    group.querySelectorAll(".done").forEach((ridge, i) => {
+      const goal = goals[Math.floor(i / RIDGES_PER_GOAL)];
+      const part = goal.fill * RIDGES_PER_GOAL - (i % RIDGES_PER_GOAL);
+      const fill = Math.max(0, Math.min(1, part));
+      ridge.style.strokeDashoffset = String(1 - fill);
+      ridge.style.visibility = fill > 0 ? "visible" : "hidden";
+    });
+  }
+
+  function renderStreak({ streak, texts }) {
+    byId("duration").textContent = streak.duration;
+    byId("caption").textContent = texts.streak_caption;
+    byId("message").textContent = streak.message;
+    byId("record").textContent = streak.record;
+    byId("note").textContent = texts.streak_note;
+    byId("goals").replaceChildren(
+      ...streak.goals.map((goal) => element("li", goal.fill >= 1 ? "reached" : "", goal.label))
+    );
+    drawRidges(streak.goals);
+  }
+
+  function renderTrend({ comparison, patterns }) {
+    byId("trend").classList.toggle("good", comparison.good);
+    byId("comparison").textContent = comparison.text;
+    byId("patterns").replaceChildren(
+      ...patterns.map((pattern) => element("li", pattern.good ? "good" : "", pattern.text))
+    );
+  }
+
+  function renderChart({ history, texts }) {
+    byId("chart-title").textContent = texts.chart_title;
+    byId("range").replaceChildren(
+      ...[7, 30].map((days) => {
+        const button = element("button", "", texts[`range_${days}`]);
+        button.setAttribute("aria-pressed", String(days === range));
+        button.onclick = () => {
+          range = days;
+          renderChart(snapshot);
+          byId("range").querySelector('[aria-pressed="true"]').focus();
+        };
+        return button;
+      })
+    );
+
+    const days = history.slice(-range);
+    const rate = new Intl.NumberFormat(texts.lang, { maximumFractionDigits: 1 });
+    const weekday = new Intl.DateTimeFormat(texts.lang, { weekday: "short" });
+    const shortDate = new Intl.DateTimeFormat(texts.lang, { day: "numeric", month: "numeric" });
+    const fullDate = new Intl.DateTimeFormat(texts.lang, { weekday: "long", day: "numeric", month: "long" });
+    // Short days can have extreme rates, so they do not stretch the scale
+    const max = Math.max(1, ...days.filter((day) => day.comparable).map((day) => day.rate));
+
+    const chart = byId("chart");
+    chart.replaceChildren(
+      ...days.map((day, i) => {
+        const date = new Date(`${day.date}T12:00`);
+        const isToday = i === days.length - 1;
+        const column = element("div", isToday ? "day today" : "day");
+        const plot = element("div", "plot");
+        if (day.rate > 0) {
+          if (range === 7 && day.comparable) plot.append(element("span", "value", rate.format(day.rate)));
+          const bar = element("div", day.comparable ? "bar" : "bar short");
+          bar.style.height = `${Math.max(2, Math.min(1, day.rate / max) * 84)}%`;
+          plot.append(bar);
+        } else if (day.comparable) {
+          plot.append(element("span", "zero", "✓"));
+        }
+        let label = weekday.format(date);
+        if (range === 30) label = (days.length - 1 - i) % 5 === 0 ? shortDate.format(date) : " ";
+        if (isToday) label = texts.today;
+        column.append(plot, element("span", "label", label));
+
+        column.tabIndex = 0;
+        column.setAttribute("role", "img");
+        column.setAttribute("aria-label", `${fullDate.format(date)}: ${day.detail}`);
+        const show = () => showTip(column, fullDate.format(date), day.detail);
+        column.onmouseenter = column.onfocus = show;
+        column.onmouseleave = column.onblur = hideTip;
+        return column;
+      })
+    );
+  }
+
+  function showTip(column, title, detail) {
+    hideTip();
+    const tip = element("div", "tip");
+    tip.append(element("strong", "", title), element("br"), detail);
+    const chart = byId("chart");
+    chart.append(tip);
+    const half = tip.offsetWidth / 2;
+    const center = column.offsetLeft + column.offsetWidth / 2;
+    tip.style.left = `${Math.max(half, Math.min(chart.offsetWidth - half, center))}px`;
+  }
+
+  function hideTip() {
+    document.querySelector(".tip")?.remove();
+  }
+
+  function renderRecent({ recent, texts }) {
+    const time = new Intl.DateTimeFormat(texts.lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    byId("recent-title").textContent = texts.recent_title;
+    byId("recent-empty").textContent = recent.length ? "" : texts.recent_empty;
+    byId("recent").replaceChildren(
+      ...recent.map((episode) => {
+        const row = element("li", episode.dismissed ? "off" : "");
+        const button = element("button", "", episode.dismissed ? texts.undo : texts.dismiss);
+        button.dataset.id = episode.id;
+        button.onclick = async () => {
+          render(await window.pywebview.api.set_dismissed(episode.id, !episode.dismissed));
+          document.querySelector(`[data-id="${episode.id}"]`)?.focus();
+        };
+        const action = element("div", "action");
+        if (episode.dismissed) action.append(element("span", "", texts.dismissed));
+        action.append(button);
+        row.append(
+          element("span", "when", time.format(new Date(episode.start))),
+          element("span", "length", episode.duration),
+          action
+        );
+        return row;
+      })
+    );
+  }
+
+  function render(next) {
+    if (JSON.stringify(next) === JSON.stringify(snapshot)) return;
+    snapshot = next;
+    document.documentElement.lang = next.texts.lang;
+    document.querySelector("main").hidden = false;
+    renderStreak(next);
+    renderTrend(next);
+    renderChart(next);
+    renderRecent(next);
+  }
+
+  async function refresh() {
+    // Leave the page alone while a day's details are being read
+    if (!document.querySelector(".tip")) render(await window.pywebview.api.get_snapshot());
+  }
+
+  window.addEventListener("pywebviewready", () => {
+    refresh();
+    setInterval(refresh, REFRESH_MS);
+  });
+</script>
+</body>
+</html>
