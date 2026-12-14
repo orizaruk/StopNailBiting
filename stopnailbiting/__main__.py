@@ -1,6 +1,6 @@
 """Allow running the app with `python -m stopnailbiting`."""
 
-from .app import main
+from .launcher import main
 
 if __name__ == "__main__":
     main()

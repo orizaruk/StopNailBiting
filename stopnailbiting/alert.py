@@ -4,6 +4,8 @@ import tkinter as tk
 
 from screeninfo import get_monitors
 
+from .texts import load_texts
+
 
 class RedFlashAlert:
     """Multi-monitor red screen flash for nail biting alerts."""
@@ -65,7 +67,7 @@ class RedFlashAlert:
 
             label = tk.Label(
                 window,
-                text="⚠️ STOP NAIL BITING ⚠️",
+                text=load_texts()["alert"],
                 font=("Arial", 48, "bold"),
                 fg="white",
                 bg="red",

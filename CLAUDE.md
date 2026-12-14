@@ -11,6 +11,7 @@ Stop Nail Biting is a Windows desktop application that detects nail-biting behav
 ### Run from source
 ```powershell
 python main.py          # or: python -m stopnailbiting
+python main.py --dashboard   # only the dashboard window
 ```
 
 ### Build Windows executable
@@ -28,10 +29,11 @@ pip install -r requirements.txt
 ## Architecture
 
 The app is a Python package (`stopnailbiting/`) with a thin `main.py` entry-point
-shim that calls `stopnailbiting.app.main()`. Each module owns one concern:
+shim that calls `stopnailbiting.launcher.main()`. Each module owns one concern:
 
 | Module | Responsibility |
 |---|---|
+| `launcher.py` | `main()` — starts the tray app, or the dashboard with `--dashboard` |
 | `app.py` | `main()` — builds the components (dependency injection) and runs the engine |
 | `config.py` | `ConfigManager` — persistent settings |
 | `camera.py` | `CameraManager` — webcam enumeration (ffmpeg/WMI) + capture |
@@ -40,6 +42,10 @@ shim that calls `stopnailbiting.app.main()`. Each module owns one concern:
 | `media.py` | `MediaController` — pause/resume system media during alerts |
 | `controller.py` | `AppController` — tray icon, menu, app state, startup integration |
 | `detection.py` | `DetectionEngine` — the per-frame loop and alert state machine |
+| `stats.py` | `StatsStore` (SQLite) and `StatsTracker` (called by the detection loop) |
+| `insights.py` | pure calculations: streaks, day comparison, trends, praise |
+| `dashboard.py` | dashboard window (pywebview) in its own process; page in `assets/dashboard.html` |
+| `texts.py` | all user-facing texts in English and German (follows the Windows display language) |
 | `geometry.py` | `polygon_contains_buffered` — point-in-polygon hit test |
 | `constants.py` | tuning constants, model paths, landmark indices, MediaPipe option builders |
 | `resources.py` | `resource_path`, `find_sound_file` (dev + PyInstaller paths) |
@@ -56,6 +62,11 @@ components are wired together in `app.main()`.
 - **AppController** (`controller.py`): App state, system tray icon (pystray), and Windows startup integration
 - **DetectionEngine** (`detection.py`): Owns the webcam loop, MediaPipe inference, and the alert state machine
 
+### Statistics and Dashboard
+- The detection loop reports to `StatsTracker`, which writes watched time and biting episodes to `%APPDATA%\StopNailBiting\stats.db`
+- The tray app starts the dashboard as a second process of the same program, because both need the main thread. They only share the database (WAL mode)
+- Comparisons use episodes per watched hour, never raw counts
+
 ### Detection Pipeline
 1. Capture webcam frame with OpenCV
 2. Run MediaPipe hand detection (`hand_landmarker.task` model)
@@ -70,6 +81,7 @@ components are wired together in `app.main()`.
 - `Z_DEPTH_THRESHOLD`: Max z-difference for valid detection
 - `FRAMES_REQUIRED`: Consecutive frames needed before alert
 - `TARGET_FPS`: Frame rate cap (15 FPS)
+- `PRESENCE_CHECK_INTERVAL`: Seconds between face checks while no hand is visible (for watched time)
 - `COOLDOWN_PERIOD`: Seconds alert stays after detection stops
 
 ### External Assets

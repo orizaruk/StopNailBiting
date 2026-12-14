@@ -14,6 +14,7 @@ from .detection import DetectionEngine
 from .media import MediaController
 from .platform_windows import set_windows_dpi_awareness
 from .resources import find_sound_file
+from .stats import StatsTracker
 
 
 def main():
@@ -31,6 +32,8 @@ def main():
     media_controller = MediaController()
     app_controller = AppController(config, sound_manager, camera_manager)
 
+    stats_tracker = StatsTracker(config, on_praise=app_controller.show_praise)
+
     engine = DetectionEngine(
         config,
         sound_manager,
@@ -38,5 +41,6 @@ def main():
         media_controller,
         camera_manager,
         app_controller,
+        stats_tracker,
     )
     engine.run()
