@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 from datetime import datetime, timedelta
 
 import pystray
@@ -12,7 +11,7 @@ from PIL import Image, ImageDraw
 
 from .dashboard import WINDOW_TITLE
 from .launcher import DASHBOARD_FLAG
-from .platform_windows import close_window, double_click_seconds, focus_window
+from .platform_windows import close_window, focus_window
 from .resources import resource_path
 from .texts import load_texts, praise_message
 
@@ -40,7 +39,6 @@ class AppController:
         self._has_pending_camera_switch = False
         self._camera_switch_lock = threading.Lock()
         self._dashboard_process = None
-        self._last_tray_click = 0.0
 
     def _create_icon_image(self, active=True):
         """Create a 64x64 tray icon image."""
@@ -245,15 +243,6 @@ class AppController:
             self.icon.notify(praise_message(self.texts, praise), "Stop Nail Biting")
         except Exception as e:
             print(f"[Tray] Failed to show praise: {e}")
-
-    def handle_tray_click(self, icon, item):
-        """Open the dashboard on double-click; pystray only reports single clicks."""
-        now = time.monotonic()
-        if now - self._last_tray_click <= double_click_seconds():
-            self._last_tray_click = 0.0
-            self.open_dashboard()
-        else:
-            self._last_tray_click = now
 
     def open_dashboard(self, icon=None, item=None):
         """Open the dashboard window, or bring it to the front if it is open."""
@@ -464,13 +453,10 @@ $Shortcut.Save()
         )
 
         return pystray.Menu(
-            # Hidden: receives clicks on the tray icon itself
-            pystray.MenuItem(
-                "Tray click", self.handle_tray_click, default=True, visible=False
-            ),
             pystray.MenuItem(
                 self.texts["menu_dashboard"],
                 self.open_dashboard,
+                default=True,  # Also runs when the tray icon is clicked
                 enabled=self.is_tracking_enabled,
             ),
             pystray.MenuItem(self.texts["menu_statistics"], statistics_menu),

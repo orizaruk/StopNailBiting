@@ -120,7 +120,7 @@ Right-click the tray icon to access settings:
 
 | Option | Description |
 |--------|-------------|
-| **Dashboard** | Open the statistics window (also: double-click the tray icon) |
+| **Dashboard** | Open the statistics window (also: click the tray icon) |
 | **Statistics** | |
 | ├─ Track Statistics | Turn tracking, praise, and the dashboard off completely. Data recorded so far is kept |
 | └─ Praise Notifications | Toggle notifications for streak goals, records, and bite-free days |
