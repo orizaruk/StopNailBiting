@@ -63,12 +63,15 @@ components are wired together in `app.main()`.
 4. Check if fingertip landmarks intersect with the lip polygon (custom NumPy/stdlib point-in-polygon test via `polygon_contains_buffered`, replacing Shapely)
 5. Apply z-depth check to filter false positives (fingers passing in front of face)
 6. Require `FRAMES_REQUIRED` consecutive positive frames before triggering alert
-7. Apply `COOLDOWN_PERIOD` before hiding alert after detection stops
+7. Wait until the finger has been at the mouth for the delay of the chosen sensitivity (tray menu), bridging short tracking dropouts
+8. Apply `COOLDOWN_PERIOD` before hiding alert after detection stops
 
 ### Key Constants (in `stopnailbiting/constants.py`)
 - `SENSITIVITY`: Lip polygon buffer size
 - `Z_DEPTH_THRESHOLD`: Max z-difference for valid detection
 - `FRAMES_REQUIRED`: Consecutive frames needed before alert
+- `TRIGGER_DELAYS`: Seconds a finger must stay at the mouth, per sensitivity setting
+- `DETECTION_GAP_TOLERANCE`: Longest tracking dropout that does not restart that delay
 - `TARGET_FPS`: Frame rate cap (15 FPS)
 - `COOLDOWN_PERIOD`: Seconds alert stays after detection stops
 

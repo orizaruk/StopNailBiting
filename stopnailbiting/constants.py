@@ -13,6 +13,12 @@ FRAMES_REQUIRED = 3  # Consecutive frames needed before triggering alert
 TARGET_FPS = 15  # Target frame rate to reduce CPU usage
 COOLDOWN_PERIOD = 1.5  # Time in seconds to keep alert visible after biting stops
 
+# Selectable trigger sensitivity: seconds a finger must stay at the mouth before the
+# alert starts. Higher values ignore a quick scratch of the lips or beard.
+DEFAULT_TRIGGER_SENSITIVITY = "high"
+TRIGGER_DELAYS = {"high": 0.0, "tolerant": 1.7, "very_tolerant": 3.0}
+DETECTION_GAP_TOLERANCE = 0.5  # Tracking dropouts up to this many seconds are bridged
+
 # Model file paths (resolved for dev or PyInstaller bundle)
 HAND_MODEL_PATH = resource_path(os.path.join("models", "hand_landmarker.task"))
 FACE_MODEL_PATH = resource_path(os.path.join("models", "face_landmarker.task"))

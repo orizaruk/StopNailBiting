@@ -9,6 +9,7 @@ class ConfigManager:
     """Manages persistent configuration settings"""
 
     DEFAULT_CONFIG = {
+        "trigger_sensitivity": "high",
         "flash_enabled": True,
         "sound_enabled": True,
         "start_with_windows": False,
