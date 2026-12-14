@@ -289,6 +289,16 @@ $Shortcut.Save()
             print(f"[Startup] Failed to remove shortcut: {e}")
             return False
 
+    def _sensitivity_menu_item(self, label, sensitivity):
+        def is_checked(item):
+            return self.config.get("trigger_sensitivity") == sensitivity
+
+        def set_sensitivity(icon, item):
+            self.config.set("trigger_sensitivity", sensitivity)
+            print(f"[Tray] Trigger sensitivity set to {sensitivity}")
+
+        return pystray.MenuItem(label, set_sensitivity, checked=is_checked, radio=True)
+
     def _volume_menu_item(self, label, level):
         def is_checked(item):
             return abs(self.config.get("volume") - level) < 0.01
@@ -340,6 +350,14 @@ $Shortcut.Save()
             self._volume_menu_item("25%", 0.25),
         )
 
+        sensitivity_menu = pystray.Menu(
+            self._sensitivity_menu_item("High (immediately)", "high"),
+            self._sensitivity_menu_item("Tolerant (after 1.7 seconds)", "tolerant"),
+            self._sensitivity_menu_item(
+                "Very tolerant (after 3 seconds)", "very_tolerant"
+            ),
+        )
+
         pause_interval_menu = pystray.Menu(
             pystray.MenuItem(
                 "30 minutes",
@@ -381,6 +399,7 @@ $Shortcut.Save()
         return pystray.Menu(
             pystray.MenuItem("Choose Camera", self._build_camera_menu()),
             pystray.MenuItem("Alert Settings", alert_settings_menu),
+            pystray.MenuItem("Sensitivity", sensitivity_menu),
             pystray.MenuItem("Volume", volume_menu),
             pystray.MenuItem(
                 "Start with Windows",

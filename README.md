@@ -48,6 +48,7 @@ By default, the alert is a flashing red screen and a BEEP noise, but you can con
 | **Display Hotplug Handling** | If monitors are connected/disconnected while running, alert windows auto-reconfigure on the next alert |
 | **Media Pause** | Automatically pauses Spotify, YouTube, VLC, etc. during alerts and resumes after |
 | **Drinking Detection** | Reduces false positives by detecting cups, bottles, and glasses |
+| **Adjustable Sensitivity** | Alert immediately, or only after 1.7 or 3 seconds so a quick scratch is ignored |
 | **System Tray** | Runs quietly in the background |
 | **Persistent Settings** | Preferences saved between sessions |
 | **Volume Control** | Adjustable alert volume |
@@ -125,6 +126,7 @@ Right-click the tray icon to access settings:
 | ├─ Enable Sound | Toggle audio alert |
 | ├─ Pause Media on Alert | Auto-pause media players during alerts |
 | └─ Drinking Detection | Skip alerts when holding a drink |
+| **Sensitivity** | How long a finger must stay at the mouth: High (immediately, default), Tolerant (1.7 seconds), Very tolerant (3 seconds) |
 | **Volume** | Set alert volume (100%, 75%, 50%, 25%) |
 | **Start with Windows** | Auto-launch on login |
 | **Pause for...** | Pause detection for 30min, 1hr, or 2hrs |
@@ -146,6 +148,7 @@ Settings are saved to `%APPDATA%\StopNailBiting\config.json`:
 
 ```json
 {
+  "trigger_sensitivity": "high",
   "flash_enabled": true,
   "sound_enabled": true,
   "pause_media_on_alert": true,

@@ -8,6 +8,8 @@ import mediapipe as mp
 
 from .constants import (
     COOLDOWN_PERIOD,
+    DEFAULT_TRIGGER_SENSITIVITY,
+    DETECTION_GAP_TOLERANCE,
     DRINKING_CLASS_LABELS,
     DRINKING_DETECTION_INTERVAL,
     DRINKING_PERSISTENCE_FRAMES,
@@ -16,6 +18,7 @@ from .constants import (
     LIP_INDICES,
     SENSITIVITY,
     TARGET_FPS,
+    TRIGGER_DELAYS,
     Z_DEPTH_THRESHOLD,
     FaceLandmarker,
     HandLandmarker,
@@ -53,6 +56,8 @@ class DetectionEngine:
         self.alert_active = False
         self.last_biting_time = 0  # When biting was last detected
         self.consecutive_detections = 0  # Consecutive frames with detection
+        self.finger_at_mouth_since = None  # When the current contact started
+        self.last_detection_time = 0  # Last single frame with detection
 
         # Drinking detection state
         self.drinking_frame_counter = 0
@@ -68,10 +73,19 @@ class DetectionEngine:
             self.alert_active = False
 
         self.consecutive_detections = 0
+        self.finger_at_mouth_since = None
         self.last_biting_time = 0
         self.drinking_frame_counter = 0
         self.drinking_detected = False
         self.drinking_persistence_counter = 0
+
+    def _trigger_delay_passed(self, now):
+        """Whether the finger has been at the mouth for the configured time."""
+        delay = TRIGGER_DELAYS.get(
+            self.config.get("trigger_sensitivity"),
+            TRIGGER_DELAYS[DEFAULT_TRIGGER_SENSITIVITY],
+        )
+        return now - self.finger_at_mouth_since >= delay
 
     @staticmethod
     def _warmup_camera(capture, frames=2):
@@ -344,12 +358,20 @@ class DetectionEngine:
             # to reduce false positives from brief hand movements near face
             if biting_detected:
                 self.consecutive_detections += 1
+                if self.finger_at_mouth_since is None:
+                    self.finger_at_mouth_since = current_time
+                self.last_detection_time = current_time
             else:
                 self.consecutive_detections = 0
+                if current_time - self.last_detection_time > DETECTION_GAP_TOLERANCE:
+                    self.finger_at_mouth_since = None
 
-            # Alert state machine: activate after FRAMES_REQUIRED consecutive detections,
-            # then maintain alert until COOLDOWN_PERIOD after detection stops
-            if self.consecutive_detections >= FRAMES_REQUIRED:
+            # Alert state machine: activate after FRAMES_REQUIRED consecutive detections
+            # and the delay of the chosen sensitivity, then maintain alert until
+            # COOLDOWN_PERIOD after detection stops
+            if self.consecutive_detections >= FRAMES_REQUIRED and (
+                self.alert_active or self._trigger_delay_passed(current_time)
+            ):
                 # Sustained detection confirmed - update timestamp and activate alert
                 self.last_biting_time = current_time
 
