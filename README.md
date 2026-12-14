@@ -23,6 +23,14 @@
 
 ---
 
+## Privacy
+
+- **All processing is local** — No data leaves your computer
+- **No recording** — Frames are processed in memory and immediately discarded
+- **No network access** — Works entirely offline
+
+---
+
 ## How It Works
 
 The app runs silently in your system tray, monitoring your webcam. When it detects nail biting, it triggers an alert to make you stop.
@@ -201,14 +209,6 @@ COOLDOWN_PERIOD = 1.5     # Seconds alert persists after detection stops
 - Windows only
 - Webcam cannot be shared with video conferencing apps (Zoom, Meet, etc.)
 - First launch may be slow (~5-10s) while files extract
-
----
-
-## Privacy
-
-- **All processing is local** — No data leaves your computer
-- **No recording** — Frames are processed in memory and immediately discarded
-- **No network access** — Works entirely offline
 
 ---
 
